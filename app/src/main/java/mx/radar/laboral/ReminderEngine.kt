@@ -162,7 +162,7 @@ object ReminderEngine {
         val relativeOne = Regex("(?i)\\b(?:en|dentro de)\\s+(un|una)\\s+(minuto|hora|d[ií]a)\\b").find(raw)
         if (relative != null || relativeOne != null) {
             val match = relative ?: relativeOne!!
-            val amount = if (relative != null) relative.groupValues[1].toLong() else 1L
+            val amount = if (relative != null) relative.groupValues[1].toInt() else 1
             val unit = match.groupValues.last().lowercase(Locale("es", "MX"))
             when {
                 unit.startsWith("min") -> cal.add(Calendar.MINUTE, amount)
