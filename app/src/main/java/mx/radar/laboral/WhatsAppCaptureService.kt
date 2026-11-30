@@ -41,6 +41,8 @@ class WhatsAppCaptureService : NotificationListenerService() {
             if (!alreadyExists) {
                 ReminderEngine.add(applicationContext, command.task, command.at, command.priority)
             }
+        } else {
+            ReminderEngine.considerPossibleTask(applicationContext, source, sender, body)
         }
 
         val priority = classify("$sender $body")
