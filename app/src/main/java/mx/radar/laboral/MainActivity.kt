@@ -33,10 +33,37 @@ class MainActivity : ComponentActivity() {
                 var entries by remember { mutableStateOf(WhatsAppCaptureService.history.toList()) }
                 var reminders by remember { mutableStateOf(ReminderEngine.all(this@MainActivity)) }
                 var command by remember { mutableStateOf("") }
+                var possibleTasks by remember { mutableStateOf(ReminderEngine.possibleTasks(this@MainActivity)) }
+                var aliases by remember { mutableStateOf(ReminderEngine.aliases(this@MainActivity).joinToString(", ")) }
+                var trustedSenders by remember { mutableStateOf(ReminderEngine.trustedSenders(this@MainActivity).joinToString(", ")) }
                 var feedback by remember { mutableStateOf("Escribe: Avísame a las 10 de la mañana que debo comprar el pan") }
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Text("RADAR LABORAL", style = MaterialTheme.typography.headlineMedium)
                     Text("Una agenda única para tus recordatorios y avisos")
+                    Spacer(Modifier.height(12.dp))
+                    Text("RECONOCIMIENTO PERSONAL", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(
+                        value = aliases,
+                        onValueChange = { aliases = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Tus nombres o alias, separados por coma") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = trustedSenders,
+                        onValueChange = { trustedSenders = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Remitentes autorizados (opcional)") },
+                        singleLine = true
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            ReminderEngine.saveAliases(this@MainActivity, aliases)
+                            ReminderEngine.saveTrustedSenders(this@MainActivity, trustedSenders)
+                            feedback = "Reconocimiento personal guardado."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Guardar reconocimiento") }
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = command,
@@ -71,12 +98,35 @@ class MainActivity : ComponentActivity() {
                         onClick = {
                             entries = WhatsAppCaptureService.history.toList()
                             reminders = ReminderEngine.all(this@MainActivity)
+                            possibleTasks = ReminderEngine.possibleTasks(this@MainActivity)
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Actualizar") }
                     Spacer(Modifier.height(12.dp))
-                    Text("AGENDA · ${reminders.count { !it.done }} pendientes", style = MaterialTheme.typography.titleLarge)
+                    Text("POSIBLES TAREAS · ${possibleTasks.size}", style = MaterialTheme.typography.titleLarge)
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(possibleTasks) { candidate ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text("POR CONFIRMAR · ${candidate.source}", style = MaterialTheme.typography.labelSmall)
+                                    Text("Remitente: ${candidate.sender}", style = MaterialTheme.typography.bodySmall)
+                                    Text(candidate.body, style = MaterialTheme.typography.bodyMedium)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = {
+                                            command = "Avísame a las 10:00 am que ${candidate.body}"
+                                            ReminderEngine.dismissPossibleTask(this@MainActivity, candidate.id)
+                                            possibleTasks = ReminderEngine.possibleTasks(this@MainActivity)
+                                            feedback = "Revisa y edita el texto: cambia la hora y elimina lo que no sea parte de la tarea."
+                                        }) { Text("Preparar recordatorio") }
+                                        TextButton(onClick = {
+                                            ReminderEngine.dismissPossibleTask(this@MainActivity, candidate.id)
+                                            possibleTasks = ReminderEngine.possibleTasks(this@MainActivity)
+                                        }) { Text("Descartar") }
+                                    }
+                                }
+                            }
+                        }
+                        item { Text("AGENDA · ${reminders.count { !it.done }} pendientes", style = MaterialTheme.typography.titleLarge) }
                         items(reminders.filter { !it.done }) { reminder ->
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp)) {
