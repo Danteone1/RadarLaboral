@@ -12,6 +12,14 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+data class PossibleTask(
+    val id: String,
+    val source: String,
+    val sender: String,
+    val body: String,
+    val receivedAt: Long
+)
+
 data class Reminder(
     val id: String,
     val text: String,
@@ -26,6 +34,7 @@ object ReminderEngine {
     private const val PROFILE = "radar_profile"
     private const val ALIASES = "aliases"
     private const val TRUSTED = "trusted_senders"
+    private const val SUGGESTIONS = "possible_tasks"
 
     fun aliases(context: Context): List<String> {
         val raw = context.getSharedPreferences(PROFILE, Context.MODE_PRIVATE)
@@ -53,6 +62,44 @@ object ReminderEngine {
             Regex("(?i)(^|[^\\p{L}])" + Regex.escape(alias) + "([^\\p{L}]|$)").containsMatchIn(body)
         }
         return senderMatch || bodyMatch
+    }
+
+
+    fun possibleTasks(context: Context): List<PossibleTask> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SUGGESTIONS, "[]") ?: "[]"
+        val array = JSONArray(raw)
+        return (0 until array.length()).mapNotNull { i ->
+            runCatching {
+                val o = array.getJSONObject(i)
+                PossibleTask(o.getString("id"), o.getString("source"), o.getString("sender"), o.getString("body"), o.getLong("receivedAt"))
+            }.getOrNull()
+        }.sortedByDescending { it.receivedAt }
+    }
+
+    private fun savePossibleTasks(context: Context, items: List<PossibleTask>) {
+        val array = JSONArray()
+        items.forEach { item ->
+            array.put(JSONObject().put("id", item.id).put("source", item.source)
+                .put("sender", item.sender).put("body", item.body).put("receivedAt", item.receivedAt))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(SUGGESTIONS, array.toString()).apply()
+    }
+
+    // Heurística conservadora: solo mensajes dirigidos al usuario y con lenguaje de encargo.
+    // No agenda automáticamente; los deja para revisión humana.
+    fun considerPossibleTask(context: Context, source: String, sender: String, body: String): Boolean {
+        if (!isAddressedToUser(context, sender, body)) return false
+        val requestPattern = Regex("(?i)\\b(puedes|podr[ií]as|necesito que|te encargo|te pido|por favor|favor de|no olvides|acu[eé]rdate de|tienes que|debes|queda pendiente|hay que|te toca|me ayudas a)\\b")
+        if (!requestPattern.containsMatchIn(body)) return false
+        if (parse(body) != null) return false
+        val existing = possibleTasks(context)
+        if (existing.any { it.source == source && it.sender.equals(sender, true) && it.body.equals(body, true) }) return false
+        savePossibleTasks(context, (existing + PossibleTask(UUID.randomUUID().toString(), source, sender, body, System.currentTimeMillis())).takeLast(100))
+        return true
+    }
+
+    fun dismissPossibleTask(context: Context, id: String) {
+        savePossibleTasks(context, possibleTasks(context).filterNot { it.id == id })
     }
 
     fun all(context: Context): List<Reminder> {
