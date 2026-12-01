@@ -50,7 +50,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         if (urgent && android.provider.Settings.canDrawOverlays(context)) {
             val overlayIntent = Intent(context, UrgentOverlayService::class.java)
                 .putExtra("id", id).putExtra("text", reminder.text)
-            androidx.core.content.ContextCompat.startForegroundService(context, overlayIntent)
+            runCatching { androidx.core.content.ContextCompat.startForegroundService(context, overlayIntent) }
         }
 
         val repeat = if (urgent) 1 else reminder.repeatMinutes
