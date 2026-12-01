@@ -5,6 +5,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.app.TimePickerDialog
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,7 +27,23 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), SensorEventListener {
+    private var sensorManager: SensorManager? = null
+    private var lastShake = 0L
+    private val quickCaptureRequested = mutableStateOf(false)
+    override fun onResume() {
+        super.onResume()
+        sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+        sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.also { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+    }
+    override fun onPause() { sensorManager?.unregisterListener(this); super.onPause() }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    override fun onSensorChanged(event: SensorEvent?) {
+        val e = event ?: return
+        val magnitude = kotlin.math.sqrt(e.values[0]*e.values[0] + e.values[1]*e.values[1] + e.values[2]*e.values[2])
+        val now = System.currentTimeMillis()
+        if (magnitude > 25f && now - lastShake > 1800) { lastShake = now; runOnUiThread { quickCaptureRequested.value = true } }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -37,9 +58,36 @@ class MainActivity : ComponentActivity() {
                 var aliases by remember { mutableStateOf(ReminderEngine.aliases(this@MainActivity).joinToString(", ")) }
                 var trustedSenders by remember { mutableStateOf(ReminderEngine.trustedSenders(this@MainActivity).joinToString(", ")) }
                 var feedback by remember { mutableStateOf("Escribe: Avísame a las 10 de la mañana que debo comprar el pan") }
+                var quickTask by remember { mutableStateOf("") }
+                var quickPriority by remember { mutableStateOf("NORMAL") }
+                var quickRepeat by remember { mutableStateOf(0) }
+                var quickTime by remember { mutableStateOf("09:00") }
+                if (quickCaptureRequested.value) {
+                    AlertDialog(onDismissRequest = { quickCaptureRequested.value = false },
+                        title = { Text("Captura rápida") },
+                        text = { OutlinedTextField(value = quickTask, onValueChange = { quickTask = it }, label = { Text("¿Qué necesitas recordar?") }) },
+                        confirmButton = { TextButton(onClick = { if (quickTask.isNotBlank()) { ReminderEngine.add(this@MainActivity, quickTask, System.currentTimeMillis() + 5 * 60_000L, quickPriority, quickRepeat); reminders = ReminderEngine.all(this@MainActivity); quickTask = "" }; quickCaptureRequested.value = false }) { Text("Guardar · 5 min") } },
+                        dismissButton = { TextButton(onClick = { quickCaptureRequested.value = false }) { Text("Cancelar") } })
+                }
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Text("RADAR LABORAL", style = MaterialTheme.typography.headlineMedium)
                     Text("Una agenda única para tus recordatorios y avisos")
+                    Text("CAPTURA RÁPIDA · Agita el teléfono con Radar abierto", style = MaterialTheme.typography.labelSmall)
+                    OutlinedTextField(value = quickTask, onValueChange = { quickTask = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nuevo recordatorio") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("NORMAL", "IMPORTANTE", "URGENTE").forEach { p -> FilterChip(selected = quickPriority == p, onClick = { quickPriority = p }, label = { Text(p) }) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0, 10, 60, 1440).forEach { m -> FilterChip(selected = quickRepeat == m, onClick = { quickRepeat = m }, label = { Text(when(m) { 0 -> "Una vez"; 10 -> "10 min"; 60 -> "1 hora"; else -> "Diario" }) }) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { TimePickerDialog(this@MainActivity, { _, h, m -> quickTime = String.format(Locale.US, "%02d:%02d", h, m) }, 9, 0, true).show() }) { Text("Hora: $quickTime") }
+                        Button(onClick = {
+                            val parts = quickTime.split(":"); val h = parts.getOrNull(0)?.toIntOrNull(); val m = parts.getOrNull(1)?.toIntOrNull()
+                            if (quickTask.isBlank() || h == null || m == null || h !in 0..23 || m !in 0..59) feedback = "Revisa descripción y hora HH:mm."
+                            else { val cal = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,h); set(Calendar.MINUTE,m); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0); if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR,1) }; val r = ReminderEngine.add(this@MainActivity, quickTask, cal.timeInMillis, quickPriority, quickRepeat, if (quickPriority == "URGENTE") "ENERGETICA" else "NORMAL"); reminders = ReminderEngine.all(this@MainActivity); feedback = "Agendado: ${r.text} · ${ReminderEngine.format(r.triggerAt)}"; quickTask = "" }
+                        }, enabled = quickTask.isNotBlank()) { Text("Agendar") }
+                    }
                     Spacer(Modifier.height(12.dp))
                     Text("RECONOCIMIENTO PERSONAL", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
