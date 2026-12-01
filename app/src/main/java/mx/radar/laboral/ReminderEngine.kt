@@ -25,7 +25,9 @@ data class Reminder(
     val text: String,
     val triggerAt: Long,
     val priority: String,
-    val done: Boolean = false
+    val done: Boolean = false,
+    val repeatMinutes: Int = 0,
+    val voiceMode: String = "NORMAL"
 )
 
 object ReminderEngine {
@@ -108,7 +110,7 @@ object ReminderEngine {
         return (0 until array.length()).mapNotNull { i ->
             runCatching {
                 val o = array.getJSONObject(i)
-                Reminder(o.getString("id"), o.getString("text"), o.getLong("at"), o.optString("priority", "NORMAL"), o.optBoolean("done"))
+                Reminder(o.getString("id"), o.getString("text"), o.getLong("at"), o.optString("priority", "NORMAL"), o.optBoolean("done"), o.optInt("repeatMinutes", 0), o.optString("voiceMode", "NORMAL"))
             }.getOrNull()
         }.sortedBy { it.triggerAt }
     }
@@ -116,13 +118,13 @@ object ReminderEngine {
     private fun save(context: Context, list: List<Reminder>) {
         val array = JSONArray()
         list.forEach { r ->
-            array.put(JSONObject().put("id", r.id).put("text", r.text).put("at", r.triggerAt).put("priority", r.priority).put("done", r.done))
+            array.put(JSONObject().put("id", r.id).put("text", r.text).put("at", r.triggerAt).put("priority", r.priority).put("done", r.done).put("repeatMinutes", r.repeatMinutes).put("voiceMode", r.voiceMode))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
 
-    fun add(context: Context, text: String, at: Long, priority: String = "NORMAL"): Reminder {
-        val r = Reminder(UUID.randomUUID().toString(), text, at, priority)
+    fun add(context: Context, text: String, at: Long, priority: String = "NORMAL", repeatMinutes: Int = 0, voiceMode: String = "NORMAL"): Reminder {
+        val r = Reminder(UUID.randomUUID().toString(), text, at, priority, false, repeatMinutes.coerceAtLeast(0), voiceMode)
         save(context, all(context) + r)
         schedule(context, r)
         return r
@@ -131,12 +133,24 @@ object ReminderEngine {
     fun markDone(context: Context, id: String) {
         save(context, all(context).map { if (it.id == id) it.copy(done = true) else it })
         cancel(context, id)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        manager.cancel(id.hashCode())
+    }
+
+    fun snooze(context: Context, id: String, minutes: Int) {
+        val updated = all(context).map { reminder ->
+            if (reminder.id == id && !reminder.done) reminder.copy(triggerAt = System.currentTimeMillis() + minutes * 60_000L) else reminder
+        }
+        save(context, updated)
+        updated.firstOrNull { it.id == id && !it.done }?.let { schedule(context, it) }
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        manager.cancel(id.hashCode())
     }
 
     fun schedule(context: Context, reminder: Reminder) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, ReminderAlarmReceiver::class.java).putExtra("id", reminder.id)
-            .putExtra("text", reminder.text).putExtra("priority", reminder.priority)
+            .putExtra("text", reminder.text).putExtra("priority", reminder.priority).putExtra("voiceMode", reminder.voiceMode).putExtra("repeatMinutes", reminder.repeatMinutes)
         val pi = PendingIntent.getBroadcast(context, reminder.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (android.os.Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, pi)
         else am.set(AlarmManager.RTC_WAKEUP, reminder.triggerAt, pi)
