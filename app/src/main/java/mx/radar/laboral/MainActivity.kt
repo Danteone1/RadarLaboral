@@ -11,6 +11,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.app.TimePickerDialog
 import android.provider.Settings
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.app.ActivityCompat
@@ -142,6 +143,16 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                         onClick = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Activar acceso a notificaciones") }
+                    OutlinedButton(
+                        onClick = {
+                            if (Settings.canDrawOverlays(this@MainActivity)) {
+                                feedback = "Permiso de ventana flotante concedido."
+                            } else {
+                                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (Settings.canDrawOverlays(this@MainActivity)) "Ventana flotante: activada" else "Permitir ventana flotante urgente") }
                     OutlinedButton(
                         onClick = {
                             entries = WhatsAppCaptureService.history.toList()
