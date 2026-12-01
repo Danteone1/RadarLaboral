@@ -47,6 +47,11 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             .addAction(android.R.drawable.ic_menu_recent_history, "Mañana", action(ReminderActionReceiver.ACTION_SNOOZE_DAY, 3))
             .build()
         manager.notify(id.hashCode(), notification)
+        if (urgent && android.provider.Settings.canDrawOverlays(context)) {
+            val overlayIntent = Intent(context, UrgentOverlayService::class.java)
+                .putExtra("id", id).putExtra("text", reminder.text)
+            androidx.core.content.ContextCompat.startForegroundService(context, overlayIntent)
+        }
 
         val repeat = if (urgent) 1 else reminder.repeatMinutes
         if (repeat > 0) ReminderEngine.schedule(context, reminder.copy(triggerAt = System.currentTimeMillis() + repeat * 60_000L))
