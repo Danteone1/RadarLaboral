@@ -30,5 +30,16 @@
         <receiver
             android:name=".ReminderActionReceiver"
             android:exported="false"/>
+        <receiver android:name=".BootRecoveryReceiver" android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <service android:name=".UrgentOverlayService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mostrar una alerta urgente persistente solicitada por el usuario"/>
+        </service>
     </application>
 </manifest>
