@@ -37,13 +37,12 @@ jobs:
           mkdir -p ajedrez-por-voz/app/src/main/assets
           TMP="$(mktemp -d)"
           curl -fL --retry 3 "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-arm64-universal.tar.gz" -o "$TMP/stockfish.tar.gz"
-          tar -tzf "$TMP/stockfish.tar.gz" | head -n 30
           tar -xzf "$TMP/stockfish.tar.gz" -C "$TMP"
-          ENGINE="$(find "$TMP" -type f -name 'stockfish*' -perm /111 | head -n 1)"
-          if [ -z "$ENGINE" ]; then
-            ENGINE="$(find "$TMP" -type f -name 'stockfish*' | head -n 1)"
-          fi
+          ENGINE="$(find "$TMP" -type f -name 'stockfish-android-arm64-universal' -print -quit)"
           test -n "$ENGINE"
+          chmod 755 "$ENGINE"
+          file "$ENGINE" | tee "$TMP/engine-file.txt"
+          grep -qi "aarch64" "$TMP/engine-file.txt"
           cp "$ENGINE" ajedrez-por-voz/app/src/main/assets/stockfish
           chmod 755 ajedrez-por-voz/app/src/main/assets/stockfish
           curl -fL "https://raw.githubusercontent.com/official-stockfish/Stockfish/master/Copying.txt" -o ajedrez-por-voz/app/src/main/assets/STOCKFISH-GPLv3.txt
