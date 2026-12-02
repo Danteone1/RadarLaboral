@@ -70,9 +70,9 @@ class MainActivity : Activity() {
                     ensureStockfish()
                     synchronized(engineLock) {
                         engineInput?.apply {
-                            write("stop\\n")
-                            write("position fen $safeFen\\n")
-                            write("go depth ${depth.coerceIn(8, 18)}\\n")
+                            write("stop\n")
+                            write("position fen $safeFen\n")
+                            write("go depth ${depth.coerceIn(8, 18)}\n")
                             flush()
                         } ?: throw IllegalStateException("No se pudo iniciar Stockfish")
                     }
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun stop() {
             synchronized(engineLock) {
-                try { engineInput?.write("stop\\n"); engineInput?.flush() } catch (_: Exception) {}
+                try { engineInput?.write("stop\n"); engineInput?.flush() } catch (_: Exception) {}
             }
         }
     }
@@ -132,10 +132,11 @@ class MainActivity : Activity() {
                 }
             }
             engineInput?.apply {
-                write("uci\\n")
-                write("setoption name Threads value 1\\n")
-                write("setoption name Hash value 64\\n")
-                write("isready\\n")
+                write("uci\n")
+                write("setoption name Threads value 1\n")
+                write("setoption name Hash value 64\n")
+                write("setoption name MultiPV value 3\n")
+                write("isready\n")
                 flush()
             }
         }
@@ -192,7 +193,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         synchronized(engineLock) {
-            try { engineInput?.write("quit\\n"); engineInput?.flush() } catch (_: Exception) {}
+            try { engineInput?.write("quit\n"); engineInput?.flush() } catch (_: Exception) {}
             engineInput?.close()
             engine?.destroy()
             engine = null
