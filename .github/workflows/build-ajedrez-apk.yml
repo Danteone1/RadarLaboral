@@ -30,6 +30,27 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Download official Stockfish Android ARM64 engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ajedrez-por-voz/app/src/main/assets
+          TMP="$(mktemp -d)"
+          curl -fL --retry 3 "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-arm64-universal.tar.gz" -o "$TMP/stockfish.tar.gz"
+          tar -tzf "$TMP/stockfish.tar.gz" | head -n 30
+          tar -xzf "$TMP/stockfish.tar.gz" -C "$TMP"
+          ENGINE="$(find "$TMP" -type f -name 'stockfish*' -perm /111 | head -n 1)"
+          if [ -z "$ENGINE" ]; then
+            ENGINE="$(find "$TMP" -type f -name 'stockfish*' | head -n 1)"
+          fi
+          test -n "$ENGINE"
+          cp "$ENGINE" ajedrez-por-voz/app/src/main/assets/stockfish
+          chmod 755 ajedrez-por-voz/app/src/main/assets/stockfish
+          curl -fL "https://raw.githubusercontent.com/official-stockfish/Stockfish/master/Copying.txt" -o ajedrez-por-voz/app/src/main/assets/STOCKFISH-GPLv3.txt
+          printf '%s\\n' "Stockfish official Android ARM64 universal binary." "Source: https://github.com/official-stockfish/Stockfish" "License: GNU GPL v3. The corresponding source is available at the official Stockfish repository and release page." > ajedrez-por-voz/app/src/main/assets/STOCKFISH-SOURCE.txt
+          file ajedrez-por-voz/app/src/main/assets/stockfish
+          ls -lh ajedrez-por-voz/app/src/main/assets/stockfish
+
       - name: Build Ajedrez por Voz debug APK with Gradle 8.9
         uses: gradle/gradle-build-action@v3
         with:
