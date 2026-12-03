@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p ajedrez-por-voz/app/src/main/assets
+          mkdir -p ajedrez-por-voz/app/src/main/jniLibs/arm64-v8a ajedrez-por-voz/app/src/main/assets
           TMP="$(mktemp -d)"
           curl -fL --retry 3 "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-arm64-universal.tar.gz" -o "$TMP/stockfish.tar.gz"
           tar -xzf "$TMP/stockfish.tar.gz" -C "$TMP"
@@ -43,8 +43,10 @@ jobs:
           chmod 755 "$ENGINE"
           file "$ENGINE" | tee "$TMP/engine-file.txt"
           grep -qi "aarch64" "$TMP/engine-file.txt"
-          cp "$ENGINE" ajedrez-por-voz/app/src/main/assets/stockfish
-          chmod 755 ajedrez-por-voz/app/src/main/assets/stockfish
+          cp "$ENGINE" ajedrez-por-voz/app/src/main/jniLibs/arm64-v8a/libstockfish.so
+          chmod 755 ajedrez-por-voz/app/src/main/jniLibs/arm64-v8a/libstockfish.so
+          file ajedrez-por-voz/app/src/main/jniLibs/arm64-v8a/libstockfish.so
+          ls -lh ajedrez-por-voz/app/src/main/jniLibs/arm64-v8a/libstockfish.so
           curl -fL "https://raw.githubusercontent.com/official-stockfish/Stockfish/master/Copying.txt" -o ajedrez-por-voz/app/src/main/assets/STOCKFISH-GPLv3.txt
           printf '%s\\n' "Stockfish official Android ARM64 universal binary." "Source: https://github.com/official-stockfish/Stockfish" "License: GNU GPL v3. The corresponding source is available at the official Stockfish repository and release page." > ajedrez-por-voz/app/src/main/assets/STOCKFISH-SOURCE.txt
           file ajedrez-por-voz/app/src/main/assets/stockfish
@@ -65,6 +67,10 @@ jobs:
           echo "APK size: $(stat -c%s "$APK") bytes"
           sha256sum "$APK"
           "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libstockfish.so'
+          unzip -p "$APK" lib/arm64-v8a/libstockfish.so > "$RUNNER_TEMP/libstockfish.so"
+          file "$RUNNER_TEMP/libstockfish.so" | tee "$RUNNER_TEMP/packaged-engine.txt"
+          grep -qi "aarch64" "$RUNNER_TEMP/packaged-engine.txt"
           "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
       - name: Publish Ajedrez por Voz APK
