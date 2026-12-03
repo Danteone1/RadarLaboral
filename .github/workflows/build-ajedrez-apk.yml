@@ -49,8 +49,7 @@ jobs:
           ls -lh ajedrez-por-voz/app/src/main/jniLibs/arm64-v8a/libstockfish.so
           curl -fL "https://raw.githubusercontent.com/official-stockfish/Stockfish/master/Copying.txt" -o ajedrez-por-voz/app/src/main/assets/STOCKFISH-GPLv3.txt
           printf '%s\\n' "Stockfish official Android ARM64 universal binary." "Source: https://github.com/official-stockfish/Stockfish" "License: GNU GPL v3. The corresponding source is available at the official Stockfish repository and release page." > ajedrez-por-voz/app/src/main/assets/STOCKFISH-SOURCE.txt
-          file ajedrez-por-voz/app/src/main/assets/stockfish
-          ls -lh ajedrez-por-voz/app/src/main/assets/stockfish
+          test -s ajedrez-por-voz/app/src/main/jniLibs/arm64-v8a/libstockfish.so
 
       - name: Build Ajedrez por Voz debug APK with Gradle 8.9
         uses: gradle/gradle-build-action@v3
