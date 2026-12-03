@@ -94,7 +94,6 @@ class MainActivity : Activity() {
         thread(name = "stockfish-start") {
             try {
                 ensureStockfish()
-                engineCallback("ready", "Stockfish listo")
             } catch (e: Exception) {
                 engineCallback("error", e.message ?: "Stockfish no disponible")
             }
@@ -104,10 +103,9 @@ class MainActivity : Activity() {
     private fun ensureStockfish() {
         synchronized(engineLock) {
             if (engine?.isAlive == true && engineInput != null) return
-            val binary = File(filesDir, "stockfish")
-            if (!binary.exists()) {
-                assets.open("stockfish").use { input -> binary.outputStream().use { input.copyTo(it) } }
-                binary.setExecutable(true, true)
+            val binary = File(applicationInfo.nativeLibraryDir, "libstockfish.so")
+            if (!binary.exists() || !binary.canExecute()) {
+                throw IllegalStateException("Stockfish ARM64 no está instalado como biblioteca nativa ejecutable: ${binary.absolutePath}")
             }
             val process = ProcessBuilder(binary.absolutePath)
                 .directory(filesDir)
@@ -123,7 +121,7 @@ class MainActivity : Activity() {
                                 line.startsWith("bestmove ") -> engineCallback("bestmove", line)
                                 line.startsWith("info ") -> engineCallback("info", line)
                                 line.startsWith("uciok") -> engineCallback("uciok", line)
-                                line.startsWith("readyok") -> engineCallback("readyok", line)
+                                line.startsWith("readyok") -> engineCallback("ready", "Stockfish listo")
                             }
                         }
                     }
