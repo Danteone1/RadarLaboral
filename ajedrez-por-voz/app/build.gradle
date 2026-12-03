@@ -15,6 +15,14 @@ android {
         versionName '0.3.0'
     }
 
+    // Stockfish is an executable ARM64 native library and must be extracted
+    // into Android's nativeLibraryDir rather than copied into writable filesDir.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     // Keep Java and Kotlin bytecode targets aligned with the CI JDK.
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
